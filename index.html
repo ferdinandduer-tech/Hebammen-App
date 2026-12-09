@@ -93,7 +93,6 @@
   <div class="app-shell">
     <iframe
       id="app-frame"
-      src="https://script.google.com/macros/s/AKfycbzmQbSXX-FeZWumGi_oSwipLM00txXidutdaI0HgVd7RnI1qZdm5uNT8osqVVguhn--/exec"
       title="Hebammen Tools"
       allow="clipboard-write"
       referrerpolicy="no-referrer-when-downgrade"
@@ -101,8 +100,43 @@
   </div>
 
   <script>
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzmQbSXX-FeZWumGi_oSwipLM00txXidutdaI0HgVd7RnI1qZdm5uNT8osqVVguhn--/exec";
+
     const loader = document.getElementById("loader");
     const frame = document.getElementById("app-frame");
+
+    function getOrCreateDeviceId() {
+      const storageKey = "hebammen_device_id";
+      try {
+        let id = localStorage.getItem(storageKey);
+        if (!id) {
+          if (window.crypto && typeof window.crypto.randomUUID === "function") {
+            id = window.crypto.randomUUID().slice(0, 12);
+          } else {
+            id = "d-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          }
+          localStorage.setItem(storageKey, id);
+        }
+        return id;
+      } catch (e) {
+        return "anon-" + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    function detectOS() {
+      const ua = navigator.userAgent || "";
+      if (/iPad|iPhone|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+        return "iOS";
+      }
+      if (/Android/i.test(ua)) return "Android";
+      if (/Windows/i.test(ua)) return "Windows";
+      if (/Mac/i.test(ua)) return "macOS";
+      return "Sonstige";
+    }
+
+    function isStandaloneMode() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
 
     function hideLoader() {
       if (loader && !loader.classList.contains("hidden")) {
@@ -111,8 +145,16 @@
       }
     }
 
+    const did = getOrCreateDeviceId();
+    const mode = isStandaloneMode() ? "pwa" : "browser";
+    const os = detectOS();
+
     frame.addEventListener("load", hideLoader);
     setTimeout(hideLoader, 7000);
+    frame.src = APPS_SCRIPT_URL +
+      "?did=" + encodeURIComponent(did) +
+      "&mode=" + encodeURIComponent(mode) +
+      "&os=" + encodeURIComponent(os);
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
